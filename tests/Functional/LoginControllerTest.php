@@ -14,6 +14,14 @@ class LoginControllerTest extends WebTestCase
         self::assertResponseIsSuccessful();
     }
 
+    public function testLegacyRegisterRouteIsGone(): void
+    {
+        $client = static::createClient();
+        $client->request('GET', '/register');
+
+        self::assertResponseStatusCodeSame(404);
+    }
+
     public function testLoginWithForm(): void
     {
         $client = static::createClient();

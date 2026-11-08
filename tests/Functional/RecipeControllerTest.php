@@ -16,16 +16,46 @@ class RecipeControllerTest extends AbstractWebTestCase
 
     public function testDelete()
     {
-    	$this->loginRick();
-        $this->client->request('GET', '/recipes/delete/1');
+        $this->loginRick();
+        $token = $this->getDeleteToken(1);
+        $this->client->request('POST', '/recipes/delete/1', ['_token' => $token]);
         self::assertTrue($this->client->getResponse()->isRedirect('/'));
+    }
+
+    public function testDeleteRequiresPost()
+    {
+        $this->client->catchExceptions(true);
+        $this->client->request('GET', '/recipes/delete/1');
+        self::assertResponseStatusCodeSame(405);
+    }
+
+    public function testDeleteWithInvalidCsrfTokenIsRejected()
+    {
+        $this->expectException(AccessDeniedException::class);
+        $this->client->request('POST', '/recipes/delete/1', ['_token' => 'invalid']);
     }
 
     public function testDeleteRicksRecipeAsMortyNotAllowed()
     {
-    	$this->expectException(AccessDeniedException::class);
-    	$this->loginMorty();
-        $this->client->request('GET', '/recipes/delete/1');
+        $this->expectException(AccessDeniedException::class);
+        $this->loginMorty();
+        $this->client->request('POST', '/recipes/delete/1', ['_token' => 'irrelevant']);
+    }
+
+    public function testEditImagesOfForeignRecipeNotAllowed()
+    {
+        $this->expectException(AccessDeniedException::class);
+        $this->loginMorty();
+        $this->client->request('GET', '/recipes/editImages/1');
+    }
+
+    private function getDeleteToken(int $recipeId): string
+    {
+        $crawler = $this->client->request('GET', '/recipes/show/'.$recipeId);
+
+        return (string) $crawler
+            ->filter(sprintf('form[action="/recipes/delete/%d"] input[name="_token"]', $recipeId))
+            ->attr('value');
     }
 
     public function testLoadMoreRecipes()
@@ -67,12 +97,14 @@ class RecipeControllerTest extends AbstractWebTestCase
 
     public function testAdd()
     {
-        $this->client->request('GET', '/recipes/add');
+        $crawler = $this->client->request('GET', '/recipes/add');
         $this->assertEquals(200, $this->client->getResponse()->getStatusCode());
+        $token = $crawler->filter('form[name="form"] input[name="form[_token]"]')->attr('value');
 
         $values = [
             'images[]' => 'https://images.ichkoche.at/data/image/variations/496x384/2/paprikahendl-rezept-img-19954.jpg',
             'form' => [
+                '_token' => $token,
                 'tagsString' => 'Unicorn,Pink',
                 'label' => 'Unicorn Muffins',
                 'description' => 'Mix together and enjoy <3',
@@ -97,6 +129,12 @@ class RecipeControllerTest extends AbstractWebTestCase
         $this->assertSuccessMessage('Rezept erfolgreich gespeichert!');
 
         self::assertEquals(['Unicorn', 'Pink'],$crawler->filter('h1')->siblings()->filter('.label')->extract(['_text']));
+    }
+
+    public function testSearchDoesNotReturnOtherUsersRecipes()
+    {
+        $crawler = $this->client->request('GET', '/recipes/search/MortySecretDescription');
+        self::assertEquals(0, $crawler->filter('.ui.card')->count());
     }
 
     public function testSearch()

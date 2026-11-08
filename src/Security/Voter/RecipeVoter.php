@@ -29,8 +29,13 @@ class RecipeVoter extends Voter
             return false;
         }
 
+        $owner = $subject->getUser();
+        if (!$owner instanceof UserInterface) {
+            return false;
+        }
+
         return match ($attribute) {
-            self::READ, self::EDIT => $user === $subject->getUser(),
+            self::READ, self::EDIT => $user->getUserIdentifier() === $owner->getUserIdentifier(),
             default => false,
         };
     }

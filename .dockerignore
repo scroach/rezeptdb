@@ -1,0 +1,8 @@
+.git
+.idea
+.phpunit.cache
+node_modules
+vendor
+var
+public/build
+public/uploads

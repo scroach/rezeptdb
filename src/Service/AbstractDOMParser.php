@@ -11,11 +11,14 @@ abstract class AbstractDOMParser {
 
 	public abstract function extractRecipe(string $url, ?Crawler $doc = null): ?RecipeDTO;
 
-	protected function fetchDOM($url): Crawler {
+	protected function fetchDOM(string $url): Crawler {
 		// use internal errors so libxml won't throw php warnings/errors on non-wellformed docs
 		libxml_use_internal_errors(true);
-		$result = new Crawler(@file_get_contents($url) ?: '');
-		libxml_clear_errors();
+		try {
+			$result = new Crawler((new RemoteUrlFetcher())->fetch($url));
+		} finally {
+			libxml_clear_errors();
+		}
 		return $result;
 	}
 
@@ -99,18 +102,27 @@ abstract class AbstractDOMParser {
 		}
 
 		try {
-			$imgSize = @getimagesize($imgUrl);
-			if ($imgSize === false) {
-				return false;
-			}
-			$width = $imgSize[0];
-			$height = $imgSize[1];
-			$imageSizeBigger100Pixels = $width > 100 && $height > 100;
-			$aspectRatioOkay = max($width, $height) / min($width, $height) < 3;
-			return $imageSizeBigger100Pixels && $aspectRatioOkay;
-		} catch (\Throwable $exception) {
+			$contents = (new RemoteUrlFetcher())->fetch($imgUrl, 5 * 1024 * 1024);
+		} catch (\Throwable) {
 			return false;
 		}
+
+		try {
+			$imgSize = PhpErrors::run(static fn () => getimagesizefromstring($contents));
+		} catch (\ErrorException) {
+			return false;
+		}
+
+		if ($imgSize === false) {
+			return false;
+		}
+
+		$width = $imgSize[0];
+		$height = $imgSize[1];
+		$imageSizeBigger100Pixels = $width > 100 && $height > 100;
+		$aspectRatioOkay = max($width, $height) / min($width, $height) < 3;
+
+		return $imageSizeBigger100Pixels && $aspectRatioOkay;
 	}
 
 }

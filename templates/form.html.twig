@@ -63,6 +63,7 @@
 
 	<div class="ui segment">
 		{{ form_start(form, {'attr': {'data-fetch-url':  path('parseRecipeUrl') }}) }}
+		{{ form_widget(form._token) }}
 		{{ form_errors(form) }}
 		<div class="ui form error">
 			<div class="two fields">
@@ -78,7 +79,7 @@
 					<label><i class="tags icon"></i> Tags</label>
 					<div class="ui fluid right labeled left icon input">
 						{{ form_errors(form.tagsString) }}
-						{{ form_widget(form.tagsString, {'attr': {'data-tags-json':existingTags|json_encode|raw}}) }}
+						{{ form_widget(form.tagsString, {'attr': {'data-tags-json': existingTags|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_HEX_APOS') b-or constant('JSON_HEX_QUOT'))}}) }}
 					</div>
 				</div>
 			</div>

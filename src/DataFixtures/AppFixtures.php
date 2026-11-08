@@ -47,12 +47,23 @@ class AppFixtures extends Fixture
 		$lilBits->setEffort(999);
 		$lilBits->setModified(new \DateTime('2035-10-26 01:21:00'));
 		$lilBits->setUser($morty);
-        $manager->persist($recipe);
+        $manager->persist($lilBits);
 
         /** @var ClassMetadata $metadata */
         $metadata = $manager->getClassMetadata(get_class($recipe));
         $metadata->setIdGeneratorType(ClassMetadata::GENERATOR_TYPE_NONE);
         $metadata->setIdGenerator(new \Doctrine\ORM\Id\AssignedGenerator());
+
+        // Used by the functional test that ensures search results never leak
+        // recipes from another user.
+        $mortySecret = new Recipe();
+        $mortySecret->setId(3);
+        $mortySecret->setLabel('MortySecretStew');
+        $mortySecret->setDescription('MortySecretDescription');
+        $mortySecret->setEffort(5);
+        $mortySecret->setModified(new \DateTime('2035-10-26 01:20:00'));
+        $mortySecret->setUser($morty);
+        $manager->persist($mortySecret);
 
         $tag = new Tag();
         $tag->setLabel('bacon');

@@ -9,6 +9,7 @@
 				</div>
 			</h2>
 			<form action="{{ path('login') }}" method="post" class="ui large form">
+				<input type="hidden" name="_csrf_token" value="{{ csrf_token('authenticate') }}">
 				<div class="ui stacked segment">
 					{% if error %}
 						<div class="ui negative message">
@@ -28,6 +29,12 @@
 							<i class="lock icon"></i>
 							<input type="password" name="_password" placeholder="Passwort">
 						</div>
+					</div>
+					<div class="field">
+						<label>
+							<input type="checkbox" name="_remember_me" value="1">
+							Angemeldet bleiben
+						</label>
 					</div>
 					<button type="submit" class="ui fluid large teal submit button">Login</button>
 				</div>

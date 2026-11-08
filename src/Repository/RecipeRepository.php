@@ -21,7 +21,7 @@ class RecipeRepository extends ServiceEntityRepository {
 
 	public function search(User $user, string $searchString) {
 
-		$matchFulltext = "MATCH_AGAINST(r.label, r.description, r.originUrl, :search 'WTH QUERY EXPANSION') + MATCH_AGAINST(t.label, :search)+MATCH_AGAINST(i.label, :search)";
+		$matchFulltext = "MATCH_AGAINST(r.label, r.description, r.originUrl, :search) + MATCH_AGAINST(t.label, :search) + MATCH_AGAINST(i.label, :search)";
 		$qb = $this->createQueryBuilder('r');
 		$query = $qb
 			->select("MAX($matchFulltext) AS recipeScore, r as recipe")
@@ -40,9 +40,9 @@ class RecipeRepository extends ServiceEntityRepository {
 
 		$recipes = [];
 		if (count($result)) {
-			$maxScore = $result[0]['recipeScore'];
+			$maxScore = (float) $result[0]['recipeScore'];
 			foreach ($result as $resultObj) {
-				$resultObj['recipe']->setSearchRating($resultObj['recipeScore'] / $maxScore);
+				$resultObj['recipe']->setSearchRating($maxScore > 0 ? $resultObj['recipeScore'] / $maxScore : 0);
 				$alreadyFoundIds[] = $resultObj['recipe']->getId();
 				$recipes[] = $resultObj['recipe'];
 			}
@@ -50,6 +50,8 @@ class RecipeRepository extends ServiceEntityRepository {
 
 		$additionalQuery = $this->createQueryBuilder('r')
 			->where('(r.description LIKE :search OR r.label LIKE :search)')
+			->andWhere('r.user = :user')
+			->setParameter('user', $user)
 			->setParameter('search', "%$searchString%");
 		if (count($alreadyFoundIds)) {
 			$additionalQuery->andWhere('r.id NOT IN (:ids)')

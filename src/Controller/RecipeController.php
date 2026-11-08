@@ -10,7 +10,9 @@ use App\Form\Type\IngredientGroupType;
 use App\Repository\RecipeRepository;
 use App\Repository\TagRepository;
 use App\Security\Voter\RecipeVoter;
+use App\Service\ImageDownloader;
 use App\Service\RecipeParserService;
+use App\Service\RemoteUrlException;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\Form\Extension\Core\Type\CollectionType;
@@ -23,8 +25,9 @@ use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\Mime\MimeTypesInterface;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Validator\Constraints\All;
+use Symfony\Component\Validator\Constraints\Image as ImageConstraint;
 
 class RecipeController extends AbstractController
 {
@@ -32,7 +35,7 @@ class RecipeController extends AbstractController
         private EntityManagerInterface $entityManager,
         private RecipeRepository $recipeRepository,
         private TagRepository $tagRepository,
-        private MimeTypesInterface $mimeTypes,
+        private ImageDownloader $imageDownloader,
     ) {
     }
 
@@ -63,15 +66,14 @@ class RecipeController extends AbstractController
         ]);
     }
 
-    #[Route('/recipes/search/{searchString}', name: 'searchRecipe')]
+    #[Route('/recipes/search/{searchString?}', name: 'searchRecipe', methods: ['GET'])]
     public function searchAction(Request $request, ?string $searchString = null): Response
     {
-        if ($request->isMethod('post')) {
-            $searchString = $request->request->get('search');
-            return $this->redirectToRoute('searchRecipe', ['searchString' => urlencode((string) $searchString)]);
+        if ($request->query->has('search')) {
+            $searchString = (string) $request->query->get('search');
+        } else {
+            $searchString = urldecode((string) $searchString);
         }
-
-        $searchString = urldecode((string) $searchString);
         $recipes = $this->recipeRepository->search($this->getUser(), $searchString);
 
         if (empty($recipes)) {
@@ -115,10 +117,20 @@ class RecipeController extends AbstractController
     public function editImagesAction(Request $request, int $id): Response
     {
         $recipe = $this->getRecipeById($id);
-        if ($request->isMethod('post')) {
-            $imageOrder = explode(',', (string) $request->request->get('imageOrder', ''));
+        $this->denyAccessUnlessGranted(RecipeVoter::EDIT, $recipe);
+
+        if ($request->isMethod('POST')) {
+            if (!$this->isCsrfTokenValid('edit_recipe_images_'.$recipe->getId(), (string) $request->request->get('_token'))) {
+                throw $this->createAccessDeniedException('Ungültiges CSRF-Token.');
+            }
+
+            $imageOrder = array_values(array_filter(array_map(
+                'intval',
+                explode(',', (string) $request->request->get('imageOrder', ''))
+            )));
             foreach ($recipe->getImages() as $image) {
-                $image->setSort(array_search($image->getId(), $imageOrder));
+                $position = array_search($image->getId(), $imageOrder, true);
+                $image->setSort($position === false ? count($imageOrder) : $position);
             }
             $this->entityManager->flush();
             $this->addFlash('success', 'Die Reihenfolge der Fotos wurde erfolgreich gespeichert!');
@@ -129,14 +141,19 @@ class RecipeController extends AbstractController
         return $this->render('editImages.html.twig', ['recipe' => $recipe]);
     }
 
-    #[Route('/recipes/delete/{id}', name: 'deleteRecipe')]
-    public function delete(int $id): Response
+    #[Route('/recipes/delete/{id}', name: 'deleteRecipe', methods: ['POST'])]
+    public function delete(Request $request, int $id): Response
     {
         $recipe = $this->recipeRepository->find($id);
         if (!$recipe) {
             throw $this->createNotFoundException(sprintf('Rezept mit ID %d existiert nicht ', $id));
         }
         $this->denyAccessUnlessGranted(RecipeVoter::EDIT, $recipe);
+
+        if (!$this->isCsrfTokenValid('delete_recipe_'.$recipe->getId(), (string) $request->request->get('_token'))) {
+            throw $this->createAccessDeniedException('Ungültiges CSRF-Token.');
+        }
+
         $this->entityManager->remove($recipe);
         $this->entityManager->flush();
         $this->addFlash('success', 'Rezept erfolgreich gelöscht!');
@@ -164,7 +181,14 @@ class RecipeController extends AbstractController
             return $this->redirectToRoute('listRecipeTags');
         }
         $builder = $this->recipeRepository->createQueryBuilder('r');
-        $recipes = $builder->join('r.tags', 't')->where('t = :tag')->setParameter('tag', $tag)->getQuery()->getResult();
+        $recipes = $builder
+            ->join('r.tags', 't')
+            ->where('t = :tag')
+            ->andWhere('r.user = :user')
+            ->setParameter('tag', $tag)
+            ->setParameter('user', $this->getUser())
+            ->getQuery()
+            ->getResult();
 
         return $this->render('recipesByTags.html.twig', [
             'recipes' => $recipes,
@@ -175,7 +199,11 @@ class RecipeController extends AbstractController
     #[Route('/recipes/analyzeUrl', name: 'parseRecipeUrl')]
     public function analyzeUrlAction(Request $request, RecipeParserService $service): JsonResponse
     {
-        return new JsonResponse($service->analyze((string) $request->query->get('url')));
+        try {
+            return new JsonResponse($service->analyze((string) $request->query->get('url')));
+        } catch (RemoteUrlException $exception) {
+            return new JsonResponse(['error' => $exception->getMessage()], Response::HTTP_BAD_REQUEST);
+        }
     }
 
     private function formAction(Request $request, Recipe $recipe): Response
@@ -194,9 +222,21 @@ class RecipeController extends AbstractController
                 'label' => 'Fotos',
                 'multiple' => true,
                 'required' => false,
+                'constraints' => [
+                    new All(constraints: [
+                        new ImageConstraint(
+                            maxSize: '10M',
+                            mimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/gif'],
+                            mimeTypesMessage: 'Bitte lade ein Bild im Format JPG, PNG, WEBP oder GIF hoch.',
+                            maxWidth: 10000,
+                            maxHeight: 10000,
+                            detectCorrupted: true,
+                        ),
+                    ]),
+                ],
                 'attr' => [
                     'multiple' => 'multiple',
-                    'accept' => 'image/*',
+                    'accept' => 'image/jpeg,image/png,image/webp,image/gif',
                 ],
             ])
             ->add('submit', SubmitType::class, ['label' => 'Rezept speichern']);
@@ -224,8 +264,8 @@ class RecipeController extends AbstractController
         if ($form->isSubmitted() && $form->isValid()) {
             $this->processSubmittedTags($recipe);
             $this->processFileUploads($recipe);
-            $this->processRemoteImages($recipe);
-            $this->removeNoLongerUsedImages($recipe);
+            $this->processRemoteImages($recipe, $request);
+            $this->removeNoLongerUsedImages($recipe, $request);
             $recipe->removeEmptyIngredients();
 
             $this->entityManager->persist($recipe);
@@ -247,10 +287,12 @@ class RecipeController extends AbstractController
         ]);
     }
 
-    private function removeNoLongerUsedImages(Recipe $recipe): void
+    private function removeNoLongerUsedImages(Recipe $recipe, Request $request): void
     {
+        $existingImageIds = array_map('strval', $request->request->all('existingImages'));
+
         foreach ($recipe->getImages() as $image) {
-            if (!isset($_POST['existingImages']) || !in_array($image->getId(), $_POST['existingImages'])) {
+            if ($image->getId() !== null && !in_array((string) $image->getId(), $existingImageIds, true)) {
                 $this->entityManager->remove($image);
             }
         }
@@ -260,12 +302,12 @@ class RecipeController extends AbstractController
     {
         /** @var UploadedFile $file */
         foreach ($recipe->getFiles() ?? [] as $file) {
-            $fileName = $this->generateUniqueFileName().'.'.$file->guessExtension();
-            // moves the file to the directory where brochures are stored
-            $file->move(
-                $this->getParameter('upload_directory'),
-                $fileName
-            );
+            if (!$file instanceof UploadedFile || !$file->isValid()) {
+                continue;
+            }
+
+            $fileName = $this->generateUniqueFileName().'.'.($file->guessExtension() ?? 'jpg');
+            $file->move($this->getParameter('upload_directory'), $fileName);
 
             $image = new Image();
             $image->setRecipe($recipe);
@@ -277,20 +319,18 @@ class RecipeController extends AbstractController
 
     private function generateUniqueFileName(): string
     {
-        // md5() reduces the similarity of the file names generated by
-        // uniqid(), which is based on timestamps
-        return md5(uniqid());
+        return bin2hex(random_bytes(16));
     }
 
     private function processSubmittedTags(Recipe $recipe): void
     {
-        $tags = $recipe->getTagsString();
-        $recipe->getTags()->clear();
-        foreach (explode(',', (string) $tags) as $tagName) {
-            if (empty($tagName)) {
-                continue;
-            }
+        $tags = explode(',', (string)$recipe->getTagsString())
+                |> (fn($x) => array_map('trim', $x))
+                |> (fn($x) => array_filter($x, static fn(string $tag): bool => $tag !== ''))
+                |> array_unique(...);
 
+        $recipe->getTags()->clear();
+        foreach ($tags as $tagName) {
             $tag = $this->tagRepository->findOneByLabel($this->getUser(), $tagName);
             if (!$tag) {
                 $tag = new Tag();
@@ -303,35 +343,28 @@ class RecipeController extends AbstractController
         }
     }
 
-    private function processRemoteImages(Recipe $recipe): void
+    private function processRemoteImages(Recipe $recipe, Request $request): void
     {
-        foreach ($_POST['images'] ?? [] as $imageUrl) {
+        foreach ($request->request->all('images') as $imageUrl) {
+            if (!is_string($imageUrl) || trim($imageUrl) === '') {
+                continue;
+            }
+
             $image = new Image();
             $image->setRecipe($recipe);
             $image->setUrl($imageUrl);
-            $this->downloadRemoteImage($image);
+
+            try {
+                $this->imageDownloader->download($image);
+            } catch (\Throwable) {
+                $this->addFlash('error', 'Mindestens ein Remote-Bild konnte nicht geladen werden.');
+
+                continue;
+            }
+
             $this->entityManager->persist($image);
+            $recipe->addImage($image);
         }
-    }
-
-    public function downloadRemoteImage(Image $image): void
-    {
-        $uploadDirectory = $this->getParameter('upload_directory');
-        if (!file_exists($uploadDirectory)) {
-            mkdir($uploadDirectory, 0777, true);
-        }
-        $localPath = $uploadDirectory.'/'.$this->generateUniqueFileName();
-        copy($image->getUrl(), $localPath);
-
-        $mimeType = $this->mimeTypes->guessMimeType($localPath);
-        $extensions = $mimeType ? $this->mimeTypes->getExtensions($mimeType) : [];
-        if (isset($extensions[0])) {
-            $ext = $extensions[0];
-        } else {
-            $ext = pathinfo(parse_url($image->getUrl(), PHP_URL_PATH) ?? '', PATHINFO_EXTENSION) ?: 'jpg';
-        }
-        rename($localPath, $localPath.'.'.$ext);
-        $image->setLocalFileName(basename($localPath.'.'.$ext));
     }
 
     #[Route('/recipes/searchByIngredients', name: 'searchByIngredients')]
@@ -391,6 +424,10 @@ class RecipeController extends AbstractController
      */
     private function rateRecipeByIngriedientsFilter(Recipe $recipe, array $wantedIngredients): float|int
     {
+        if ($wantedIngredients === []) {
+            return 0;
+        }
+
         $matchedIngredients = 0;
 
         foreach ($wantedIngredients as $wantedIngredient) {
@@ -405,28 +442,6 @@ class RecipeController extends AbstractController
         }
 
         return $matchedIngredients / count($wantedIngredients);
-    }
-
-    #[Route('/recipes/downloadMissingRemoteImages')]
-    public function downloadMissingRemoteImages(): Response
-    {
-        $recipes = $this->recipeRepository->findAll();
-        $recipe = null;
-        foreach ($recipes as $recipe) {
-            foreach ($recipe->getImages() as $image) {
-                if (!$image->getLocalFileName()) {
-                    $this->downloadRemoteImage($image);
-                    $this->addFlash('success', sprintf('Downloaded image id %d from url: %s', $image->getId(), $image->getUrl()));
-                    $this->entityManager->flush();
-                }
-            }
-        }
-
-        if ($recipe === null) {
-            return $this->redirectToRoute('recipeIndex');
-        }
-
-        return $this->redirectToRoute('showRecipe', ['id' => $recipe->getId()]);
     }
 
     private function getRecipeById(int $id): Recipe

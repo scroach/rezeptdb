@@ -35,8 +35,12 @@ class RecipeDTO
 		foreach ($recipe->getIngredientGroups() as $ingredientGroup) {
 			array_push($recipeDto->ingredientGroups, IngredientGroupDTO::createFromIngredientGroup($ingredientGroup));
 		}
-		if ($recipe->getImages()->count() > 0) {
-			$recipeDto->images = $recipe->getImages()->get(0)->getUrl();
+		foreach ($recipe->getImages() as $image) {
+			if ($image->getLocalFileName()) {
+				$recipeDto->images[] = '/uploads/recipe-images/'.$image->getLocalFileName();
+			} elseif ($image->getUrl()) {
+				$recipeDto->images[] = $image->getUrl();
+			}
 		}
 		return $recipeDto;
     }

@@ -31,6 +31,10 @@ services:
         arguments:
             - !tagged_iterator app.dom_parser
 
+    App\Service\ImageDownloader:
+        arguments:
+            $uploadDirectory: '%upload_directory%'
+
     App\Twig\ImageExtension:
         arguments:
             $publicDir: '%kernel.project_dir%/public'

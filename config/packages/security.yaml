@@ -1,7 +1,7 @@
 security:
     password_hashers:
         App\Entity\User:
-            algorithm: bcrypt
+            algorithm: auto
 
     providers:
         doctrine_user_provider:
@@ -15,12 +15,15 @@ security:
             security: false
         main:
             provider: doctrine_user_provider
+            user_checker: App\Security\UserChecker
             lazy: true
             entry_point: form_login
             http_basic: ~
             form_login:
                 login_path: login
                 check_path: login
+                enable_csrf: true
+                csrf_token_id: authenticate
             logout:
                 path: /logout
                 target: /
@@ -28,10 +31,8 @@ security:
                 secret: '%kernel.secret%'
                 secure: true
                 httponly: true
-                always_remember_me: true
+                always_remember_me: false
 
     access_control:
         - { path: ^/login, roles: PUBLIC_ACCESS }
-        - { path: ^/register, roles: PUBLIC_ACCESS }
-        - { path: ^/api/test, roles: PUBLIC_ACCESS }
         - { path: ^/, roles: ROLE_USER }

@@ -2,6 +2,8 @@
 
 namespace App\Twig;
 
+use App\Service\PhpErrors;
+
 /**
  * Lightweight replacement for the "image" Twig helper that was provided by
  * the abandoned gregwar/image-bundle. Images are cropped/resized with GD and
@@ -41,7 +43,16 @@ class ImageReference
             return $publicPath;
         }
 
-        $stat = stat($source);
+        try {
+            $stat = PhpErrors::run(static fn () => stat($source));
+        } catch (\ErrorException) {
+            return $publicPath;
+        }
+
+        if ($stat === false) {
+            return $publicPath;
+        }
+
         $fileName = sha1(implode('|', [
             $source,
             $stat['mtime'] ?? 0,
@@ -51,23 +62,33 @@ class ImageReference
         ])).'.jpg';
         $target = rtrim($this->cacheDir, '/').'/'.$fileName;
 
-        if (!is_file($target)) {
-            $this->generateThumbnail($source, $target);
+        if (!is_file($target) && !$this->generateThumbnail($source, $target)) {
+            return $publicPath;
         }
 
         return '/cache/'.$fileName;
     }
 
-    private function generateThumbnail(string $source, string $target): void
+    private function generateThumbnail(string $source, string $target): bool
     {
-        $contents = file_get_contents($source);
-        if ($contents === false) {
-            return;
+        try {
+            $contents = PhpErrors::run(static fn () => file_get_contents($source));
+        } catch (\ErrorException) {
+            return false;
         }
 
-        $image = imagecreatefromstring($contents);
+        if ($contents === false) {
+            return false;
+        }
+
+        try {
+            $image = PhpErrors::run(static fn () => imagecreatefromstring($contents));
+        } catch (\ErrorException) {
+            return false;
+        }
+
         if ($image === false) {
-            return;
+            return false;
         }
 
         $sourceWidth = imagesx($image);
@@ -105,9 +126,17 @@ class ImageReference
         );
 
         if (!is_dir($this->cacheDir)) {
-            mkdir($this->cacheDir, 0777, true);
+            try {
+                PhpErrors::run(fn () => mkdir($this->cacheDir, 0775, true));
+            } catch (\ErrorException) {
+                return false;
+            }
         }
 
-        imagejpeg($thumbnail, $target, 85);
+        try {
+            return PhpErrors::run(static fn () => imagejpeg($thumbnail, $target, 85));
+        } catch (\ErrorException) {
+            return false;
+        }
     }
 }

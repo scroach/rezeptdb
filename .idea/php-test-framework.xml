@@ -6,6 +6,7 @@
         <cache>
           <versions>
             <info id="Local" version="9.1.2" />
+            <info id="interpreter-d06935e5-e0f2-49d2-978a-5bf5bd3a99e0" version="13.4.3" />
           </versions>
         </cache>
       </tool>

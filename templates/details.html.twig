@@ -85,10 +85,14 @@
 							</a>
 						{% endif %}
 
-						<a href="{{ path('deleteRecipe', {'id': recipe.id}) }}"
-						   onclick="return confirm('Willst du das Rezept wirklich löschen?')"
-									class="ui small negative button right floated">
-									<i class="trash icon"></i>Löschen</a>
+						<form method="post" action="{{ path('deleteRecipe', {'id': recipe.id}) }}"
+							  onsubmit="return confirm('Willst du das Rezept wirklich löschen?')"
+							  style="float: right; margin-left: 0.5em;">
+							<input type="hidden" name="_token" value="{{ csrf_token('delete_recipe_' ~ recipe.id) }}">
+							<button type="submit" class="ui small negative button">
+								<i class="trash icon"></i>Löschen
+							</button>
+						</form>
 					</div>
 				</div>
 			</div>

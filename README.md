@@ -25,6 +25,25 @@ php bin/console doctrine:migrations:migrate
 # import doctrine test fixtures into database 
 php bin/console doctrine:fixtures:load
 
+# create the first user (public registration is disabled)
+php bin/console app:create-user admin admin@example.com
+```
+
+# Configuration and secrets
+
+Keep real secrets out of the committed `.env` file. Create a `.env.local`
+(git-ignored) or set environment variables in production:
+
+```
+APP_SECRET=change-me
+DATABASE_URL=mysql://user:pass@localhost:3306/rezeptdb
+MAILER_DSN=null://localhost
+```
+
+Optional maintenance command for legacy data:
+
+```
+php bin/console app:download-missing-images
 ```
 
 # Docs
