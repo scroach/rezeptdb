@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<meta name="theme-color" content="#6a4e50">
+	<title>Offline – RezeptDB</title>
+	<style>
+		:root {
+			color-scheme: light dark;
+			font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+		}
+
+		body {
+			margin: 0;
+			min-height: 100vh;
+			display: grid;
+			place-items: center;
+			background: #f5f5f5;
+			color: #333;
+		}
+
+		main {
+			max-width: 32rem;
+			padding: 2rem;
+			text-align: center;
+			background: #fff;
+			border-radius: 0.5rem;
+			box-shadow: 0 6px 24px rgba(0, 0, 0, 0.12);
+		}
+
+		h1 {
+			margin-top: 0;
+			color: #6a4e50;
+		}
+
+		button {
+			margin-top: 1rem;
+			padding: 0.7rem 1.2rem;
+			border: 0;
+			border-radius: 0.3rem;
+			background: #6a4e50;
+			color: #fff;
+			font-size: 1rem;
+			cursor: pointer;
+		}
+	</style>
+</head>
+<body>
+<main>
+	<h1>Du bist offline</h1>
+	<p>RezeptDB konnte die Seite gerade nicht laden. Prüfe deine Verbindung und versuche es erneut.</p>
+	<button type="button" onclick="window.location.reload()">Erneut versuchen</button>
+</main>
+</body>
+</html>

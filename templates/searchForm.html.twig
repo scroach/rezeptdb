@@ -59,27 +59,24 @@
 	<script type="text/javascript">
 		$(function () {
 
-			var $list = $('#form_ingredients');
-			var addIngredient = function () {
-				var counter = $list.data('widget-counter') | $list.children().length;
+			const $list = $('#form_ingredients');
+			const addIngredient = function () {
+				let counter = $list.data('widget-counter') | $list.children().length;
 				if (!counter) {
 					counter = $list.children().length;
 				}
 
-				var newWidget = $list.attr('data-prototype');
+				let newWidget = $list.attr('data-prototype');
 				newWidget = newWidget.replace(/__name__/g, counter);
 				counter++;
 				$list.data(' widget-counter', counter);
 
-				var tags = $list.attr('data-widget-tags') || '';
-				var newElem = $(newWidget);
+				const newElem = $(newWidget);
 
-				newElem.find('input').val();
 				newElem.appendTo($list);
 			};
 
 			$('body').on('keydown', '#form_ingredients input', function () {
-				console.info($(this).is('#form_ingredients input:last'));
 				if ($(this).is('#form_ingredients input:last')) {
 					addIngredient();
 				}

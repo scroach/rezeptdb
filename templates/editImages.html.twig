@@ -29,9 +29,9 @@
 					<div class="four wide column" data-id="{{ image.id }}">
 						{% if image.localFileName %}
 							<img src="{{ image(upload_directory~'/'~image.localFileName).cropResize(600,600) }}"
-								 data-id="{{ image.id }}"/>
+								 data-id="{{ image.id }}" alt="{{ recipe.label }}" loading="lazy"/>
 						{% else %}
-							<img src="{{ image.url }}" data-id="{{ image.id }}"/>
+							<img src="{{ image.url }}" data-id="{{ image.id }}" alt="{{ recipe.label }}" loading="lazy"/>
 						{% endif %}
 					</div>
 				{% endfor %}
@@ -42,7 +42,7 @@
 	<script src="https://cdn.jsdelivr.net/npm/sortablejs@1.6.1/Sortable.min.js"></script>
 	<script type="text/javascript">
 		// see https://github.com/RubaXa/Sortable for docs and configuration
-		var sortableImages = Sortable.create(document.getElementById("recipe-images"), {
+		const sortableImages = Sortable.create(document.getElementById("recipe-images"), {
 			animation: 150,
 			ghostClass: "sortable-ghost",
 			onSort: function (/**Event*/evt) {

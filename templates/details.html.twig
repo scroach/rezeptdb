@@ -16,21 +16,24 @@
 	<div class="ui doubling stackable grid">
 		<div class="row">
 			<div class="six wide column">
-				<div class="ui segment">
+				<div class="ui segment" id="recipe-ingredients" data-recipe-id="{{ recipe.id }}">
 					<div class="ui top left attached label">Zutaten</div>
 					<div class="ui list">
 						{% for ingredientGroup in recipe.ingredientGroups %}
 							<h5>{{ ingredientGroup.label }}</h5>
 							{% for ingredient in ingredientGroup.ingredients %}
-								<div class="item">
-									<i class="right triangle icon"></i>
-									<div class="content">
-										<div>{{ ingredient.amount }} {{ ingredient.label }}</div>
-									</div>
-								</div>
+								<label class="item ingredient-check">
+									<input type="checkbox" class="ingredient-checkbox">
+									<span class="content">{{ ingredient.amount }} {{ ingredient.label }}</span>
+								</label>
 							{% endfor %}
 						{% endfor %}
 					</div>
+					{% if recipe.ingredientsCount > 0 %}
+						<button type="button" class="ui mini basic button" id="reset-ingredients">
+							<i class="undo icon"></i> Abhaken zurücksetzen
+						</button>
+					{% endif %}
 				</div>
 			</div>
             {% if recipe.images|length > 0 %}
@@ -40,9 +43,10 @@
 						{% for image in recipe.images %}
 							{% if image.localFileName %}
 								<img src="{{ image(upload_directory~'/'~image.localFileName).cropResize(200,200) }}"
-									 data-image="{{ image(upload_directory~'/'~image.localFileName).cropResize(1500,1500) }}"/>
+									 data-image="{{ image(upload_directory~'/'~image.localFileName).cropResize(1500,1500) }}"
+									 alt="{{ recipe.label }}"/>
 							{% else %}
-								<img src="{{ image.url }}"/>
+								<img src="{{ image.url }}" alt="{{ recipe.label }}"/>
 							{% endif %}
 						{% endfor %}
 					</div>

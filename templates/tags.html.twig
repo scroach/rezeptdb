@@ -8,7 +8,7 @@
 		<div class="ui four doubling stackable cards">
 			{% for tag in tags %}
 				{% if tag.recipes is not empty %}
-					{{ include('tag.card.html.twig', { 'recipe': tag }) }}
+					{{ include('tag.card.html.twig', { 'tag': tag }) }}
 				{% endif %}
 			{% endfor %}
 		</div>

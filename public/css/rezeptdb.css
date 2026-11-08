@@ -86,3 +86,26 @@ form .ui.button {
         display: initial;
     }
 }
+
+/* Ingredient checklist */
+#recipe-ingredients .ingredient-check {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.6em;
+    cursor: pointer;
+    padding: 0.2em 0;
+}
+
+#recipe-ingredients .ingredient-check input[type="checkbox"] {
+    margin-top: 0.25em;
+    flex: 0 0 auto;
+}
+
+#recipe-ingredients .ingredient-check input:checked + .content {
+    text-decoration: line-through;
+    opacity: 0.55;
+}
+
+#recipe-ingredients #reset-ingredients {
+    margin-top: 1em;
+}

@@ -117,22 +117,21 @@
 					{{ form_widget(form.files) }}
 
 					<div class="field">
-						<div class="gallery ui three column grid">
-							<div class="column"><img src="" /></div>
-						</div>
+						<div class="gallery ui three column grid"></div>
 					</div>
 
 					<label>Remote Bilder</label>
-					<div class="ui three column grid rec-images remote-images"></div>
+					<div class="ui three column grid rec-imalraages remote-images"></div>
 					<br/>
 					<label>Vorhandene Bilder</label>
 					<div class="ui three column grid rec-images">
 						{% for image in recipe.images %}
 							<div class="column active">
 								{% if image.localFileName %}
-									<img src="{{ image(upload_directory~'/'~image.localFileName).cropResize(200,200) }}"/>
+									<img src="{{ image(upload_directory~'/'~image.localFileName).cropResize(200,200) }}"
+										 alt="{{ recipe.label }}" loading="lazy"/>
 								{% else %}
-									<img src="{{ image.url }}"/>
+									<img src="{{ image.url }}" alt="{{ recipe.label }}" loading="lazy"/>
 								{% endif %}
 								<i class="white check circle icon"></i>
 								<input type="hidden" name="existingImages[]" value="{{ image.id }}"/>

@@ -69,7 +69,7 @@ class RecipeRepository extends ServiceEntityRepository {
 		return $recipes;
 	}
 
-	public function fetchForIndex(User $user, $excludeIds = [], int $maxResults = 20) {
+	public function fetchForIndex(User $user, $excludeIds = [], ?int $maxResults = 20) {
 		$query = $this->createQueryBuilder('r')->select('r, groups, ingredients')
 			->leftJoin('r.ingredientGroups', 'groups')
 			->leftJoin('groups.ingredients', 'ingredients')

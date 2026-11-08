@@ -21,16 +21,18 @@
 			{% endfor %}
 		</div>
 
-		<div class="ui large active centered inline text loader">
+		<div class="ui large centered inline text loader">
 			Weitere Rezepte werden geladen...
 		</div>
 	</div>
 
 	<script type="text/javascript">
 		$(function () {
-			var allRecipesLoaded = false;
-			var loading = false;
-			$('.all-recipes .cards').visibility({
+			let allRecipesLoaded = false;
+			let loading = false;
+			const $allRecipes = $('.all-recipes');
+
+			$allRecipes.find('.cards').visibility({
 				once: false,
 				continuous: true,
 				observeChanges: true,
@@ -42,25 +44,25 @@
 			});
 
 			function loadMoreRecipes() {
-				if (loading || allRecipesLoaded)
+				if (loading || allRecipesLoaded || $allRecipes.find('.card').length === 0)
 					return;
 
 				loading = true;
-				$('.all-recipes .loader').addClass('active');
-				var excludeIds = [];
-				$('.card').each(function (i, item) {
+				$allRecipes.find('.loader').addClass('active');
+				const excludeIds = [];
+				$allRecipes.find('.card').each(function (i, item) {
 					excludeIds.push($(item).data('recipe-id'));
 				});
 
 				$.get("{{ path('loadMoreRecipes') }}", {excludeIds: excludeIds})
 					.done(function (data) {
 						if (typeof  data === 'object') {
-							$('.all-recipes').append('<div class="ui info message">' + data.message + '</div>');
+							$allRecipes.append('<div class="ui info message">' + data.message + '</div>');
 							allRecipesLoaded = true;
 						} else {
-							$('.all-recipes .cards').append(data);
+							$allRecipes.find('.cards').append(data);
 						}
-						$('.all-recipes .loader').removeClass('active');
+						$allRecipes.find('.loader').removeClass('active');
 					})
 					.always(function () {
 						loading = false;

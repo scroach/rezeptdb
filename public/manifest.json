@@ -1,6 +1,6 @@
 {
-  "name": "rezeptdb",
-  "short_name": "rezeptdb",
+  "name": "RezeptDB",
+  "short_name": "RezeptDB",
   "lang": "de-AT",
   "start_url": "/",
   "scope": "/",

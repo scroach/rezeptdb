@@ -9,12 +9,14 @@
 			{% set image = recipe.images | first %}
 			{% if (image) %}
 				{% if image.localFileName %}
-					<img src="{{ image(upload_directory~'/'~image.localFileName).cropResize(600,600) }}"/>
+					<img src="{{ image(upload_directory~'/'~image.localFileName).cropResize(600,600) }}"
+						 alt="{{ recipe.label }}" loading="lazy" decoding="async"/>
 				{% else %}
-					<img src="{{ image(image.url).cropResize(600,600) }}"/>
+					<img src="{{ image(image.url).cropResize(600,600) }}"
+						 alt="{{ recipe.label }}" loading="lazy" decoding="async"/>
 				{% endif %}
 			{% else %}
-				<img src="{{ asset('images/noimage.png') }}">
+				<img src="{{ asset('images/noimage.png') }}" alt="{{ recipe.label }}" loading="lazy" decoding="async">
 			{% endif %}
 		</a>
 	</div>

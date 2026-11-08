@@ -61,9 +61,11 @@ $(function () {
 						return;
 					}
 
-					let input = '<input type="hidden" name="images[]" value="' + imgUrl + '" disabled>';
-					let toggleIcon = '<i class="white check circle icon">';
-					$('.remote-images').append('<div class="column"><img src="' + imgUrl + '" />' + input + toggleIcon + '</div>');
+					let $column = $('<div class="column"></div>');
+					$('<img>').attr({src: imgUrl, alt: '', loading: 'lazy'}).appendTo($column);
+					$('<input type="hidden" name="images[]">').attr('value', imgUrl).prop('disabled', true).appendTo($column);
+					$('<i class="white check circle icon"></i>').appendTo($column);
+					$('.remote-images').append($column);
 				});
 
 			})
@@ -98,6 +100,7 @@ $(function () {
 	});
 
 	$('#form_files').on('change', function () {
+		$('div.gallery').empty();
 		imagesPreview(this, 'div.gallery');
 	});
 
@@ -108,7 +111,7 @@ $(function () {
 			for (let i = 0; i < filesAmount; i++) {
 				let reader = new FileReader();
 				reader.onload = function (event) {
-					$('<div class="column"><img src="' + event.target.result + '"></div>').appendTo(placeToInsertImagePreview);
+					$('<div class="column"><img src="' + event.target.result + '" alt=""></div>').appendTo(placeToInsertImagePreview);
 				};
 				reader.readAsDataURL(input.files[i]);
 			}
